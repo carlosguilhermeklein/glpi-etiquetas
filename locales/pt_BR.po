@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: GLPI plugin etiquetas 1.2.0\n"
+"Project-Id-Version: GLPI plugin etiquetas 1.2.1\n"
 "Report-Msgid-Bugs-To: https://github.com/carlosguilhermeklein/glpi-etiquetas/issues\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -196,6 +196,9 @@ msgstr "O logo precisa ser uma imagem PNG, JPG, GIF ou BMP."
 
 msgid "Could not save the logo."
 msgstr "Não foi possível salvar o logo."
+
+msgid "The logo must be at most %1$d x %2$d pixels and %3$d MB."
+msgstr "O logo pode ter no máximo %1$d x %2$d pixels e %3$d MB."
 
 msgid "Identification"
 msgstr "Identificação"

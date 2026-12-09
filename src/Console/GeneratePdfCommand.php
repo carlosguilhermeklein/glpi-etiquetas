@@ -27,6 +27,7 @@ class GeneratePdfCommand extends AbstractCommand
 
         $this->setName('plugins:etiquetas:generate-pdf');
         $this->setDescription('Build the asset labels PDF (layout test)');
+        $this->setHelp('Runs from the command line without GLPI rights checks: any asset can be read and the PDF is written to the --output path.');
         $this->addArgument('items', InputArgument::IS_ARRAY, 'Assets as Itemtype:id (e.g. Monitor:3)');
         $this->addOption('template', 't', InputOption::VALUE_REQUIRED, 'Label template ID (default: the default template)', 0);
         $this->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Output PDF file', '/tmp/labels.pdf');

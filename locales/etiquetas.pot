@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: GLPI plugin etiquetas 1.2.0\n"
+"Project-Id-Version: GLPI plugin etiquetas 1.2.1\n"
 "Report-Msgid-Bugs-To: https://github.com/carlosguilhermeklein/glpi-etiquetas/issues\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -256,6 +256,10 @@ msgstr ""
 
 #: src/Template.php
 msgid "Could not save the logo."
+msgstr ""
+
+#: src/Template.php
+msgid "The logo must be at most %1$d x %2$d pixels and %3$d MB."
 msgstr ""
 
 #: src/Template.php

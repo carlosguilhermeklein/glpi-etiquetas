@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.1
+
+Security fix (stored XSS reported in the pre-publication review of the GLPI plugin catalogue).
+
+- Template text lines are never taken as-is from the request: they are rebuilt from the form
+  fields, and lines whose field is not in the allowed list are dropped when saving and when reading.
+- The field name is escaped in the input names of the review page.
+- Template add/update only accepts the template settings; the logo file name is set only by the
+  upload and the dates are managed by GLPI.
+- Uploaded logos are limited to 2000 x 2000 pixels and 2 MB.
+- The help of `plugins:etiquetas:generate-pdf` states that it runs without rights checks.
+
 ## 1.2.0
 
 First public release.

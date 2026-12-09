@@ -85,6 +85,10 @@ class Template extends CommonDBTM
 
     private const LOGO_TYPES = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_BMP => 'bmp'];
 
+    /** Largest uploaded logo (the logo is converted pixel by pixel) */
+    private const LOGO_MAX_PIXELS = 2000;
+    private const LOGO_MAX_MB     = 2;
+
     public static function getTable($classname = null)
     {
         if ($classname !== null && $classname !== static::class) {
@@ -231,7 +235,11 @@ class Template extends CommonDBTM
 
     public function prepareInputForAdd($input)
     {
-        $input = $this->normalizeInput($input + ['text_lines' => json_encode(self::DEFAULT_LINES, JSON_UNESCAPED_UNICODE)]);
+        $input = $this->normalizeInput($input);
+        unset($input['id']);
+        if (!isset($input['text_lines'])) {
+            $input['text_lines'] = self::encodeLines(self::DEFAULT_LINES);
+        }
         if (($input['name'] ?? '') === '') {
             Session::addMessageAfterRedirect(__('Give the template a name.', 'etiquetas'), false, ERROR);
             return false;
@@ -256,8 +264,22 @@ class Template extends CommonDBTM
         return $input;
     }
 
+    /**
+     * Keeps only the template settings from the input. The text lines are always rebuilt
+     * from the form lists by parseLines(), the logo file is only set by the upload (never
+     * from the input) and the dates are managed by GLPI. Keys starting with "_" are GLPI
+     * flags and never reach the database.
+     */
     private function normalizeInput(array $input): array
     {
+        $posted_lines = isset($input['lines']) && is_array($input['lines']) ? $input['lines'] : null;
+        $allowed      = array_merge(['id', 'name', 'is_default'], array_keys(self::RANGES), array_keys(self::ENUMS));
+        $input        = array_filter(
+            $input,
+            static fn($key) => in_array((string) $key, $allowed, true) || str_starts_with((string) $key, '_'),
+            ARRAY_FILTER_USE_KEY
+        );
+
         if (isset($input['name'])) {
             $input['name'] = trim((string) $input['name']);
         }
@@ -283,36 +305,72 @@ class Template extends CommonDBTM
         if (isset($input['is_default'])) {
             $input['is_default'] = (int) (bool) $input['is_default'];
         }
-        if (isset($input['lines']) && is_array($input['lines'])) {
-            $input['text_lines'] = json_encode(self::parseLines($input['lines']), JSON_UNESCAPED_UNICODE);
+        if ($posted_lines !== null) {
+            $input['text_lines'] = self::encodeLines(self::parseLines($posted_lines));
         }
-        unset($input['lines']);
         return $input;
     }
 
     /** Text lines posted by the form (parallel lists field[], text[], ...) */
     private static function parseLines(array $posted): array
     {
-        $lines = [];
+        $rows = [];
         foreach (array_values((array) ($posted['field'] ?? [])) as $i => $field) {
-            if (!in_array($field, self::FIELDS, true)) {
+            $rows[] = [
+                'field'     => $field,
+                'text'      => $posted['text'][$i] ?? '',
+                'size'      => $posted['size'][$i] ?? 7,
+                'bold'      => $posted['bold'][$i] ?? 0,
+                'uppercase' => $posted['uppercase'][$i] ?? 0,
+                'rows'      => $posted['rows'][$i] ?? 1,
+            ];
+        }
+        return self::sanitizeLines($rows);
+    }
+
+    /** The text lines in the format posted by the form (used to duplicate a template) */
+    public static function toFormLines(array $lines): array
+    {
+        $posted = [];
+        foreach (['field', 'text', 'size', 'bold', 'uppercase', 'rows'] as $key) {
+            $posted[$key] = array_column($lines, $key);
+        }
+        return $posted;
+    }
+
+    /**
+     * Keeps only valid text lines: a field of the FIELDS list, cleaned text and values
+     * within limits. Applied when saving and again when reading the template.
+     */
+    private static function sanitizeLines(array $lines): array
+    {
+        $clean = [];
+        foreach ($lines as $line) {
+            $field = is_array($line) ? ($line['field'] ?? null) : null;
+            if (!is_string($field) || !in_array($field, self::FIELDS, true)) {
                 continue;
             }
-            $text = LabelPrinter::cleanText($posted['text'][$i] ?? '');
+            $text = $field === 'text' && is_scalar($line['text'] ?? null) ? LabelPrinter::cleanText($line['text']) : '';
             if ($field === 'text' && $text === '') {
                 continue;
             }
-            $size = (float) str_replace(',', '.', (string) ($posted['size'][$i] ?? 7));
-            $lines[] = [
+            $size = is_scalar($line['size'] ?? null) ? (float) str_replace(',', '.', (string) $line['size']) : 7;
+            $rows = is_scalar($line['rows'] ?? null) ? (int) $line['rows'] : 1;
+            $clean[] = [
                 'field'     => $field,
-                'text'      => $field === 'text' ? $text : '',
+                'text'      => $text,
                 'size'      => max(3, min(48, $size)),
-                'bold'      => !empty($posted['bold'][$i]) ? 1 : 0,
-                'uppercase' => !empty($posted['uppercase'][$i]) ? 1 : 0,
-                'rows'      => max(1, min(3, (int) ($posted['rows'][$i] ?? 1))),
+                'bold'      => !empty($line['bold']) ? 1 : 0,
+                'uppercase' => !empty($line['uppercase']) ? 1 : 0,
+                'rows'      => max(1, min(3, $rows)),
             ];
         }
-        return $lines;
+        return $clean;
+    }
+
+    private static function encodeLines(array $lines): string
+    {
+        return json_encode($lines, JSON_UNESCAPED_UNICODE);
     }
 
     public function post_addItem()
@@ -397,7 +455,7 @@ class Template extends CommonDBTM
     public function getLines(): array
     {
         $lines = json_decode((string) ($this->fields['text_lines'] ?? ''), true);
-        return is_array($lines) ? $lines : [];
+        return is_array($lines) ? self::sanitizeLines($lines) : [];
     }
 
     /** Page width = one row of the roll; 0 in the template means automatic */
@@ -479,6 +537,23 @@ class Template extends CommonDBTM
             Session::addMessageAfterRedirect(__('The logo must be a PNG, JPG, GIF or BMP image.', 'etiquetas'), false, ERROR);
             return;
         }
+        if (
+            $info[0] > self::LOGO_MAX_PIXELS
+            || $info[1] > self::LOGO_MAX_PIXELS
+            || filesize($file['tmp_name']) > self::LOGO_MAX_MB * 1024 * 1024
+        ) {
+            Session::addMessageAfterRedirect(
+                sprintf(
+                    __('The logo must be at most %1$d x %2$d pixels and %3$d MB.', 'etiquetas'),
+                    self::LOGO_MAX_PIXELS,
+                    self::LOGO_MAX_PIXELS,
+                    self::LOGO_MAX_MB
+                ),
+                false,
+                ERROR
+            );
+            return;
+        }
 
         $name = sprintf('logo-%d-%d.%s', $this->getID(), time(), $extension);
         if (!is_dir(self::getDocDir())) {
@@ -511,8 +586,15 @@ class Template extends CommonDBTM
 
     private function replaceLogo(string $name): void
     {
+        /** @var \DBmysql $DB */
+        global $DB;
+
         $old = $this->getLogoPath();
-        $this->update(['id' => $this->getID(), 'logo_file' => $name]);
+        // Written directly: update() never takes logo_file from its input
+        $now = $_SESSION['glpi_currenttime'] ?? date('Y-m-d H:i:s');
+        $DB->update(self::getTable(), ['logo_file' => $name, 'date_mod' => $now], ['id' => $this->getID()]);
+        $this->fields['logo_file'] = $name;
+        $this->fields['date_mod']  = $now;
         if ($old !== null && basename($old) !== $name) {
             unlink($old);
         }

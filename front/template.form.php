@@ -48,7 +48,7 @@ if (isset($_POST['duplicate'])) {
     unset($input['id'], $input['date_creation'], $input['date_mod']);
     $input['name']       = sprintf(__('%s (copy)', 'etiquetas'), $input['name']);
     $input['is_default'] = 0;
-    $input['logo_file']  = '';
+    $input['lines']      = Template::toFormLines($template->getLines());
     $copy   = new Template();
     $new_id = $copy->add($input);
     if ($new_id) {

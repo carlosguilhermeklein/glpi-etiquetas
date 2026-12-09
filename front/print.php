@@ -147,7 +147,7 @@ foreach ($labels as $index => $label) {
     }
     foreach (array_keys($editable) as $field) {
         echo "<td><input type='text' class='form-control form-control-sm' maxlength='" . LabelPrinter::MAX_TEXT . "'"
-            . " name='{$prefix}[fields][$field]' value='" . htmlescape($label['values'][$field] ?? '') . "'></td>";
+            . " name='" . htmlescape("{$prefix}[fields][$field]") . "' value='" . htmlescape($label['values'][$field] ?? '') . "'></td>";
     }
     echo '</tr>';
 }

@@ -13,7 +13,7 @@
 
 use GlpiPlugin\Etiquetas\Template;
 
-define('PLUGIN_ETIQUETAS_VERSION', '1.2.0');
+define('PLUGIN_ETIQUETAS_VERSION', '1.2.1');
 // Minimal GLPI version, inclusive
 define('PLUGIN_ETIQUETAS_MIN_GLPI', '11.0.0');
 // Maximum GLPI version, exclusive

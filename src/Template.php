@@ -85,6 +85,9 @@ class Template extends CommonDBTM
 
     private const LOGO_TYPES = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_BMP => 'bmp'];
 
+    /** GLPI flags kept in the add/update input (set by the core or used for messages) */
+    private const CORE_FLAGS = ['_add', '_update', '_no_history', '_no_message', '_no_message_link'];
+
     /** Largest uploaded logo (the logo is converted pixel by pixel) */
     private const LOGO_MAX_PIXELS = 2000;
     private const LOGO_MAX_MB     = 2;
@@ -267,16 +270,21 @@ class Template extends CommonDBTM
     /**
      * Keeps only the template settings from the input. The text lines are always rebuilt
      * from the form lists by parseLines(), the logo file is only set by the upload (never
-     * from the input) and the dates are managed by GLPI. Keys starting with "_" are GLPI
-     * flags and never reach the database.
+     * from the input) and the dates are managed by GLPI. Of the GLPI flags, only the ones
+     * set by the core add/update and the message flags are kept.
      */
     private function normalizeInput(array $input): array
     {
         $posted_lines = isset($input['lines']) && is_array($input['lines']) ? $input['lines'] : null;
-        $allowed      = array_merge(['id', 'name', 'is_default'], array_keys(self::RANGES), array_keys(self::ENUMS));
-        $input        = array_filter(
+        $allowed      = array_merge(
+            ['id', 'name', 'is_default'],
+            array_keys(self::RANGES),
+            array_keys(self::ENUMS),
+            self::CORE_FLAGS
+        );
+        $input = array_filter(
             $input,
-            static fn($key) => in_array((string) $key, $allowed, true) || str_starts_with((string) $key, '_'),
+            static fn($key) => in_array((string) $key, $allowed, true),
             ARRAY_FILTER_USE_KEY
         );
 
@@ -786,12 +794,12 @@ class Template extends CommonDBTM
             echo "<button type='submit' name='add' value='1' class='btn btn-primary'><i class='ti ti-plus me-1'></i>" . htmlescape(__('Add', 'etiquetas')) . '</button>';
         } else {
             $id      = (int) $this->getID();
-            $confirm = htmlescape(json_encode(__('Delete this template?', 'etiquetas')));
+            $confirm = htmlescape(__('Delete this template?', 'etiquetas'));
             echo "<button type='submit' name='update' value='1' class='btn btn-primary'><i class='ti ti-device-floppy me-1'></i>" . htmlescape(__('Save', 'etiquetas')) . '</button>';
             echo "<a class='btn btn-outline-secondary' target='_blank' href='$action?id=$id&amp;preview=1'><i class='ti ti-file-type-pdf me-1'></i>" . htmlescape(__('Preview PDF', 'etiquetas')) . '</a>';
             echo "<a class='btn btn-outline-secondary' target='_blank' href='$action?id=$id&amp;calibration=1'><i class='ti ti-ruler-measure me-1'></i>" . htmlescape(__('Calibration PDF', 'etiquetas')) . '</a>';
             echo "<button type='submit' name='duplicate' value='1' class='btn btn-outline-secondary'><i class='ti ti-copy me-1'></i>" . htmlescape(__('Duplicate', 'etiquetas')) . '</button>';
-            echo "<button type='submit' name='purge' value='1' class='btn btn-outline-danger' onclick='return confirm($confirm)'>"
+            echo "<button type='submit' name='purge' value='1' class='btn btn-outline-danger' data-etiquetas-confirm='$confirm'>"
                 . "<i class='ti ti-trash me-1'></i>" . htmlescape(__('Delete', 'etiquetas')) . '</button>';
             echo "<span class='form-text align-self-center'>" . htmlescape(__('The PDFs use the saved values: save before previewing.', 'etiquetas')) . '</span>';
         }
@@ -817,6 +825,15 @@ class Template extends CommonDBTM
                     } else if (button.dataset.action === 'down' && row.nextElementSibling) {
                         row.nextElementSibling.after(row);
                     }
+                });
+                // No inline handler (Content Security Policy). The plugin binds its own
+                // confirmation, so it also works on GLPI releases without data-glpi-confirm.
+                document.querySelectorAll('[data-etiquetas-confirm]').forEach((button) => {
+                    button.addEventListener('click', (event) => {
+                        if (!window.confirm(button.dataset.etiquetasConfirm)) {
+                            event.preventDefault();
+                        }
+                    });
                 });
             })();
 JS);

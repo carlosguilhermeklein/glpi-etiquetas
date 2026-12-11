@@ -82,7 +82,7 @@ if ($template === null) {
 // Template choice (GET: reloads the page with the chosen template)
 echo "<form method='get' action='$self' class='row g-2 align-items-center mb-3'>";
 echo "<div class='col-auto'><label class='col-form-label' for='etiquetas-template'>" . htmlescape(Template::getTypeName(1)) . '</label></div>';
-echo "<div class='col-auto'><select class='form-select' id='etiquetas-template' name='template' onchange='this.form.submit()'>";
+echo "<div class='col-auto'><select class='form-select' id='etiquetas-template' name='template'>";
 foreach (Template::getList() as $id => $name) {
     $selected = $id === (int) $template->getID() ? ' selected' : '';
     echo "<option value='$id'$selected>" . htmlescape($name) . '</option>';
@@ -94,6 +94,12 @@ if ($can_admin) {
         . htmlescape(__('Manage templates', 'etiquetas')) . '</a></div>';
 }
 echo '</form>';
+// No inline handler (Content Security Policy): choosing a template reloads the page
+echo Html::scriptBlock(<<<JS
+    document.getElementById('etiquetas-template').addEventListener('change', (event) => {
+        event.target.form.submit();
+    });
+JS);
 
 if ($labels === []) {
     echo '<div class="alert alert-info">'

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.2
+
+Content Security Policy readiness (LOW finding of the catalogue review, #1).
+
+- No inline event handlers: the template selector of the review page and the delete
+  confirmation of the template form use listeners bound in the plugin scripts. The
+  confirmation is the plugin's own, so it also works on GLPI releases without `data-glpi-confirm`.
+- The plugin declares `csp_compliant`.
+- Template add/update keeps only an explicit list of GLPI flags (`_add`, `_update`,
+  `_no_history`, `_no_message`, `_no_message_link`) instead of every `_` key.
+
 ## 1.2.1
 
 Security fix (stored XSS reported in the pre-publication review of the GLPI plugin catalogue).

@@ -13,7 +13,7 @@
 
 use GlpiPlugin\Etiquetas\Template;
 
-define('PLUGIN_ETIQUETAS_VERSION', '1.2.1');
+define('PLUGIN_ETIQUETAS_VERSION', '1.2.2');
 // Minimal GLPI version, inclusive
 define('PLUGIN_ETIQUETAS_MIN_GLPI', '11.0.0');
 // Maximum GLPI version, exclusive
@@ -41,6 +41,8 @@ function plugin_version_etiquetas()
         'author'       => 'cgklein',
         'license'      => 'GPL v3+',
         'homepage'     => 'https://github.com/carlosguilhermeklein/glpi-etiquetas',
+        // No inline event handler: the pages work with GLPI's Content Security Policy
+        'csp_compliant' => true,
         'requirements' => [
             'glpi' => [
                 'min' => PLUGIN_ETIQUETAS_MIN_GLPI,
